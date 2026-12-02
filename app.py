@@ -215,6 +215,18 @@ if buscar:
         view["Historia"].str.contains(buscar, case=False, na=False)
     view = view[m]
 
+# --- Carátula general: ocultar las ya asignadas / en marcha ---
+# Si NO se ha seleccionado ningún filtro de Estado ni de Persona ni se busca,
+# la vista general muestra solo lo pendiente (Backlog y sin asignar).
+# Al elegir un Estado o una Persona en los filtros, esas historias reaparecen.
+SIN_ASIGNAR = "— Sin asignar —"
+ocultar_asignadas = not (estado_f or pers_f or buscar)
+if ocultar_asignadas:
+    view = view[
+        (view["Estado"] == "Backlog")
+        & (view["Asignado"].astype(str).str.strip().isin(["", SIN_ASIGNAR]))
+    ]
+
 view["_ord"] = view["Estado"].map({e:i for i,e in enumerate(ESTADOS)})
 if orden.startswith("Tu prioridad"):
     def _pnum(x):
@@ -305,7 +317,13 @@ with tab1:
                            + (f" Agrupadas como \u00ab{grupo_final}\u00bb." if grupo_final else ""))
                 st.rerun()
 
-    st.caption(f"{len(view)} historias \u00b7 orden: {orden.lower()}")
+    if ocultar_asignadas:
+        n_ocultas = len(df) - len(view)
+        st.caption(f"{len(view)} historias pendientes (Backlog / sin asignar) \u00b7 "
+                   f"{n_ocultas} ya asignadas o en marcha est\u00e1n ocultas. "
+                   f"Usa los filtros de **Estado** o **Asignado a** para verlas.")
+    else:
+        st.caption(f"{len(view)} historias \u00b7 orden: {orden.lower()}")
 
     for _, t in view.iterrows():
         color = ESTADO_COLOR.get(t["Estado"], "#6B7280")
